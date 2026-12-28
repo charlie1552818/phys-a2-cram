@@ -38,6 +38,23 @@ export function OutlineHome({
     orderedTopicIds.find((tid) => !getTopicProgress(tid).mastered) ??
     orderedTopicIds[0]
 
+  const savedRoute = progress.lastRoute
+  const canResumeTopic =
+    savedRoute?.view === 'topic' &&
+    Boolean(savedRoute.id && dataset.topics[savedRoute.id])
+  const canResumeFocus =
+    savedRoute?.view === 'focus' &&
+    Boolean(savedRoute.id && dataset.focusExercises[savedRoute.id])
+
+  const resumeSlidePos =
+    canResumeTopic && savedRoute?.id
+      ? (progress.slideIndexByTopic[savedRoute.id] ?? 0) + 1
+      : 1
+  const resumeFocusPos =
+    canResumeFocus && savedRoute?.id
+      ? (progress.focusIndexByGroup[savedRoute.id] ?? 0) + 1
+      : 1
+
   const masteredCount = orderedTopicIds.filter(
     (tid) => getTopicProgress(tid).mastered,
   ).length
@@ -55,15 +72,39 @@ export function OutlineHome({
             </p>
           </div>
           <div className="hero__actions">
-            {firstUnfinishedTopicId && (
+            {canResumeTopic && savedRoute?.id ? (
               <button
                 type="button"
                 className="btn btn--primary"
-                onClick={() => onOpenTopic(firstUnfinishedTopicId)}
+                onClick={() => onOpenTopic(savedRoute.id!)}
               >
-                <span>开始首个未打卡考点</span>
+                <span>
+                  继续上次进度：第 {resumeSlidePos} 页
+                </span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
+            ) : canResumeFocus && savedRoute?.id ? (
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => onOpenFocus(savedRoute.id!)}
+              >
+                <span>
+                  继续上次重点题：第 {resumeFocusPos} 题
+                </span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            ) : (
+              firstUnfinishedTopicId && (
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => onOpenTopic(firstUnfinishedTopicId)}
+                >
+                  <span>开始首个未打卡考点</span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </button>
+              )
             )}
             <a className="btn btn--secondary" href="#verbatim-outline">
               <span>浏览提纲原文</span>

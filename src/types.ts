@@ -81,9 +81,20 @@ export interface CramDataset {
   questions: Record<string, CramQuestion>
 }
 
+export interface SavedRoute {
+  view: 'home' | 'topic' | 'focus'
+  id?: string
+  label?: string
+}
+
 export interface ProgressState {
   checkedSlides: Record<string, boolean>
   answeredOptions: Record<string, string>
   subjectiveDrafts: Record<string, string>
   completedQuestions: Record<string, boolean>
+  lastRoute?: SavedRoute
+  slideIndexByTopic: Record<string, number>
+  focusIndexByGroup: Record<string, number>
+  streamAllByTopic: Record<string, boolean>
+  updatedAt?: number
 }

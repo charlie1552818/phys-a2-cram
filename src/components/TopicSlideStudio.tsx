@@ -14,6 +14,12 @@ import type { CramDataset, CramSlide, ProgressState } from '../types'
 import { slideCheckKey } from '../utils/storage'
 import { DisplayFormula, RichMath } from './RichMath'
 import { PracticeQuestionCard } from './PracticeQuestionCard'
+import { FormulaQuantityAtlas } from './formulaAtlas/FormulaQuantityAtlas'
+import {
+  TOPIC_ID_TO_ATLAS_KIND,
+  inferAtlasKindFromText,
+  type FormulaAtlasKind,
+} from './formulaAtlas/formulaQuantityData'
 
 interface TopicSlideStudioProps {
   dataset: CramDataset
@@ -21,10 +27,32 @@ interface TopicSlideStudioProps {
   progress: ProgressState
   onBackHome: () => void
   onOpenTopic: (topicId: string) => void
+  onChangeSlideIndex: (topicId: string, index: number) => void
+  onChangeStreamAll: (topicId: string, streamAll: boolean) => void
   onToggleSlideChecked: (topicId: string, slideId: string) => void
   onSelectOption: (questionId: string, optionKey: string) => void
   onChangeDraft: (questionId: string, text: string) => void
   onToggleQuestionComplete: (questionId: string) => void
+}
+
+function resolveSlideAtlasKind(topicId: string, slide: CramSlide): FormulaAtlasKind {
+  const combined = `${slide.slideTitle} ${slide.outlineLink} ${slide.keyFormulas.join(' ')}`
+  if (topicId === 't15-induced-e-emf' && /位移电流|麦克斯韦|电磁波|坡印廷/.test(combined)) {
+    return 'ch14_maxwell_wave'
+  }
+  if (topicId === 't10-lorentz-ampere-force' && /安培力|弯曲.*导线|磁力矩/.test(combined)) {
+    return 'ch13_ampere_force_media'
+  }
+  if (topicId === 't01-coulomb' && /电通量|高斯/.test(combined)) {
+    return 'ch11_gauss_radial'
+  }
+  if (topicId === 't03-gauss-law' && /偏心|挖去|割补|空腔|顶角/.test(combined)) {
+    return 'ch11_cavity_flux'
+  }
+  if (TOPIC_ID_TO_ATLAS_KIND[topicId]) {
+    return TOPIC_ID_TO_ATLAS_KIND[topicId]
+  }
+  return inferAtlasKindFromText('ch11', combined)
 }
 
 export function TopicSlideStudio({
@@ -33,6 +61,8 @@ export function TopicSlideStudio({
   progress,
   onBackHome,
   onOpenTopic,
+  onChangeSlideIndex,
+  onChangeStreamAll,
   onToggleSlideChecked,
   onSelectOption,
   onChangeDraft,
@@ -47,16 +77,35 @@ export function TopicSlideStudio({
       ? orderedTopicIds[topicIndex + 1]
       : null
 
-  const [activeIndex, setActiveIndex] = useState(0)
-  const [streamAll, setStreamAll] = useState(false)
+  const maxIdx = Math.max(0, (topic?.slides.length ?? 1) - 1)
+  const savedIdx = Math.min(
+    Math.max(0, progress.slideIndexByTopic[topicId] ?? 0),
+    maxIdx,
+  )
+  const [activeIndex, setActiveIndex] = useState(savedIdx)
+  const [streamAll, setStreamAll] = useState(
+    Boolean(progress.streamAllByTopic[topicId]),
+  )
   const [lightboxSlide, setLightboxSlide] = useState<CramSlide | null>(null)
 
   useEffect(() => {
-    setActiveIndex(0)
-    setStreamAll(false)
+    const nextIdx = Math.min(
+      Math.max(0, progress.slideIndexByTopic[topicId] ?? 0),
+      Math.max(0, (dataset.topics[topicId]?.slides.length ?? 1) - 1),
+    )
+    setActiveIndex(nextIdx)
+    setStreamAll(Boolean(progress.streamAllByTopic[topicId]))
     setLightboxSlide(null)
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [topicId])
+
+  useEffect(() => {
+    onChangeSlideIndex(topicId, activeIndex)
+  }, [topicId, activeIndex, onChangeSlideIndex])
+
+  useEffect(() => {
+    onChangeStreamAll(topicId, streamAll)
+  }, [topicId, streamAll, onChangeStreamAll])
 
   useEffect(() => {
     if (!topic) return
@@ -397,6 +446,10 @@ export function TopicSlideStudio({
                     )}
                   </aside>
                 </div>
+
+                <FormulaQuantityAtlas
+                  kind={resolveSlideAtlasKind(topicId, slide)}
+                />
               </section>
 
               <section

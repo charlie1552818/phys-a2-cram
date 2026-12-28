@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ExternalLink, RotateCcw } from 'lucide-react'
 import type { CramDataset, ProgressState } from './types'
 import {
@@ -32,9 +32,11 @@ function parseHash(): RouteState {
 export function App() {
   const [dataset, setDataset] = useState<CramDataset | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [route, setRoute] = useState<RouteState>(() => parseHash())
   const [progress, setProgress] = useState<ProgressState>(() => loadProgress())
+  const [route, setRoute] = useState<RouteState>(() => parseHash())
+  const [autoResumeBanner, setAutoResumeBanner] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
+  const autoResumedRef = useRef(false)
 
   useEffect(() => {
     const onHashChange = () => setRoute(parseHash())
@@ -53,27 +55,126 @@ export function App() {
       .catch((err: Error) => setLoadError(err.message))
   }, [])
 
+  // Auto-resume exact last studied topic/slide or focus question when reopening root URL with saved local progress
+  useEffect(() => {
+    if (autoResumedRef.current || !dataset) return
+    autoResumedRef.current = true
+    const rawHash = window.location.hash.trim()
+    if (rawHash && rawHash !== '#' && rawHash !== '#/') return
+    const saved = progress.lastRoute
+    if (!saved || saved.view === 'home' || !saved.id) return
+
+    if (saved.view === 'topic' && dataset.topics[saved.id]) {
+      const topic = dataset.topics[saved.id]
+      const slideIdx = (progress.slideIndexByTopic[saved.id] ?? 0) + 1
+      window.location.hash = `/topic/${encodeURIComponent(saved.id)}`
+      setRoute({ view: 'topic', id: saved.id })
+      setAutoResumeBanner(
+        `已从当前设备缓存续接上次复习位置：${topic.verbatimLabel}，第 ${slideIdx} 页课件`,
+      )
+    } else if (saved.view === 'focus' && dataset.focusExercises[saved.id]) {
+      const qIdx = (progress.focusIndexByGroup[saved.id] ?? 0) + 1
+      window.location.hash = `/focus/${encodeURIComponent(saved.id)}`
+      setRoute({ view: 'focus', id: saved.id })
+      setAutoResumeBanner(
+        `已从当前设备缓存续接上次重点习题位置：第 ${qIdx} 题`,
+      )
+    }
+  }, [dataset, progress.lastRoute, progress.slideIndexByTopic, progress.focusIndexByGroup])
+
   useEffect(() => {
     saveProgress(progress)
   }, [progress])
 
-  const navigateHome = () => {
+  const navigateHome = useCallback(() => {
     window.location.hash = '/'
     setRoute({ view: 'home' })
+    setAutoResumeBanner(null)
     window.scrollTo({ top: 0, behavior: 'auto' })
-  }
+  }, [])
 
-  const navigateTopic = (topicId: string) => {
-    window.location.hash = `/topic/${encodeURIComponent(topicId)}`
-    setRoute({ view: 'topic', id: topicId })
-  }
+  const navigateTopic = useCallback(
+    (topicId: string) => {
+      const label = dataset?.topics[topicId]?.verbatimLabel
+      window.location.hash = `/topic/${encodeURIComponent(topicId)}`
+      setRoute({ view: 'topic', id: topicId })
+      setAutoResumeBanner(null)
+      setProgress((prev) => ({
+        ...prev,
+        lastRoute: { view: 'topic', id: topicId, label },
+      }))
+    },
+    [dataset],
+  )
 
-  const navigateFocus = (focusId: string) => {
-    window.location.hash = `/focus/${encodeURIComponent(focusId)}`
-    setRoute({ view: 'focus', id: focusId })
-  }
+  const navigateFocus = useCallback(
+    (focusId: string) => {
+      const label = dataset?.focusExercises[focusId]?.lineText
+      window.location.hash = `/focus/${encodeURIComponent(focusId)}`
+      setRoute({ view: 'focus', id: focusId })
+      setAutoResumeBanner(null)
+      setProgress((prev) => ({
+        ...prev,
+        lastRoute: { view: 'focus', id: focusId, label },
+      }))
+    },
+    [dataset],
+  )
 
-  const handleToggleSlideChecked = (topicId: string, slideId: string) => {
+  const handleChangeSlideIndex = useCallback((topicId: string, index: number) => {
+    setProgress((prev) => {
+      if (prev.slideIndexByTopic[topicId] === index && prev.lastRoute?.id === topicId) {
+        return prev
+      }
+      return {
+        ...prev,
+        lastRoute: {
+          view: 'topic',
+          id: topicId,
+          label: prev.lastRoute?.id === topicId ? prev.lastRoute.label : undefined,
+        },
+        slideIndexByTopic: {
+          ...prev.slideIndexByTopic,
+          [topicId]: index,
+        },
+      }
+    })
+  }, [])
+
+  const handleChangeStreamAll = useCallback((topicId: string, streamAll: boolean) => {
+    setProgress((prev) => {
+      if (Boolean(prev.streamAllByTopic[topicId]) === streamAll) return prev
+      return {
+        ...prev,
+        streamAllByTopic: {
+          ...prev.streamAllByTopic,
+          [topicId]: streamAll,
+        },
+      }
+    })
+  }, [])
+
+  const handleChangeFocusIndex = useCallback((focusId: string, index: number) => {
+    setProgress((prev) => {
+      if (prev.focusIndexByGroup[focusId] === index && prev.lastRoute?.id === focusId) {
+        return prev
+      }
+      return {
+        ...prev,
+        lastRoute: {
+          view: 'focus',
+          id: focusId,
+          label: prev.lastRoute?.id === focusId ? prev.lastRoute.label : undefined,
+        },
+        focusIndexByGroup: {
+          ...prev.focusIndexByGroup,
+          [focusId]: index,
+        },
+      }
+    })
+  }, [])
+
+  const handleToggleSlideChecked = useCallback((topicId: string, slideId: string) => {
     const key = slideCheckKey(topicId, slideId)
     setProgress((prev) => ({
       ...prev,
@@ -82,9 +183,9 @@ export function App() {
         [key]: !prev.checkedSlides[key],
       },
     }))
-  }
+  }, [])
 
-  const handleSelectOption = (questionId: string, optionKey: string) => {
+  const handleSelectOption = useCallback((questionId: string, optionKey: string) => {
     setProgress((prev) => ({
       ...prev,
       answeredOptions: {
@@ -96,9 +197,9 @@ export function App() {
         [questionId]: true,
       },
     }))
-  }
+  }, [])
 
-  const handleChangeDraft = (questionId: string, text: string) => {
+  const handleChangeDraft = useCallback((questionId: string, text: string) => {
     setProgress((prev) => ({
       ...prev,
       subjectiveDrafts: {
@@ -106,9 +207,9 @@ export function App() {
         [questionId]: text,
       },
     }))
-  }
+  }, [])
 
-  const handleToggleQuestionComplete = (questionId: string) => {
+  const handleToggleQuestionComplete = useCallback((questionId: string) => {
     setProgress((prev) => ({
       ...prev,
       completedQuestions: {
@@ -116,7 +217,7 @@ export function App() {
         [questionId]: !prev.completedQuestions[questionId],
       },
     }))
-  }
+  }, [])
 
   const handleResetProgress = () => {
     if (!confirmReset) {
@@ -124,6 +225,7 @@ export function App() {
       return
     }
     setProgress({ ...EMPTY_PROGRESS })
+    setAutoResumeBanner(null)
     setConfirmReset(false)
   }
 
@@ -198,6 +300,30 @@ export function App() {
         </div>
       </header>
 
+      {autoResumeBanner && (
+        <div className="resume-banner" role="status">
+          <div className="container resume-banner__inner">
+            <span className="resume-banner__text">{autoResumeBanner}</span>
+            <div className="resume-banner__actions">
+              <button
+                type="button"
+                className="masthead__navlink"
+                onClick={navigateHome}
+              >
+                查看提纲原文
+              </button>
+              <button
+                type="button"
+                className="btn btn--subtle"
+                onClick={() => setAutoResumeBanner(null)}
+              >
+                知道了
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {loadError && (
         <main className="container state-panel">
           <h2>复习数据加载失败</h2>
@@ -232,6 +358,8 @@ export function App() {
           progress={progress}
           onBackHome={navigateHome}
           onOpenTopic={navigateTopic}
+          onChangeSlideIndex={handleChangeSlideIndex}
+          onChangeStreamAll={handleChangeStreamAll}
           onToggleSlideChecked={handleToggleSlideChecked}
           onSelectOption={handleSelectOption}
           onChangeDraft={handleChangeDraft}
@@ -245,6 +373,7 @@ export function App() {
           focusId={route.id}
           progress={progress}
           onBackHome={navigateHome}
+          onChangeQuestionIndex={handleChangeFocusIndex}
           onSelectOption={handleSelectOption}
           onChangeDraft={handleChangeDraft}
           onToggleQuestionComplete={handleToggleQuestionComplete}
@@ -255,7 +384,7 @@ export function App() {
         <hr className="rule--double" />
         <div className="site-footer__body">
           <p className="site-footer__colophon">
-            依据 2026 秋大学物理 A(2) 官方复习要点原文编排，汇总全部 36 份课堂主课件与雨课堂讲义，并直接关联历年真题、官方模拟卷与教材重点习题。所有打卡与作答记录保存在当前浏览器中。
+            依据 2026 秋大学物理 A(2) 官方复习要点原文编排，汇总全部 36 份课堂主课件与雨课堂讲义，并直接关联历年真题、官方模拟卷与教材重点习题。每次打卡、作答与浏览位置均自动保存在当前设备浏览器缓存中，下次打开自动续接进度。
           </p>
           <div className="site-footer__actions">
             <a

@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Layers, LayoutGrid } from 'lucide-react'
 import type { CramDataset, ProgressState } from '../types'
 import { PracticeQuestionCard } from './PracticeQuestionCard'
+import { FormulaQuantityAtlas } from './formulaAtlas/FormulaQuantityAtlas'
+import { inferAtlasKindFromText } from './formulaAtlas/formulaQuantityData'
 
 interface FocusExerciseViewProps {
   dataset: CramDataset
   focusId: string
   progress: ProgressState
   onBackHome: () => void
+  onChangeQuestionIndex: (focusId: string, index: number) => void
   onSelectOption: (questionId: string, optionKey: string) => void
   onChangeDraft: (questionId: string, text: string) => void
   onToggleQuestionComplete: (questionId: string) => void
@@ -18,19 +21,31 @@ export function FocusExerciseView({
   focusId,
   progress,
   onBackHome,
+  onChangeQuestionIndex,
   onSelectOption,
   onChangeDraft,
   onToggleQuestionComplete,
 }: FocusExerciseViewProps) {
   const group = dataset.focusExercises[focusId]
-  const [activeIndex, setActiveIndex] = useState(0)
+  const maxIdx = Math.max(0, (group?.questionIds.length ?? 1) - 1)
+  const [activeIndex, setActiveIndex] = useState(() =>
+    Math.min(Math.max(0, progress.focusIndexByGroup[focusId] ?? 0), maxIdx),
+  )
   const [showAll, setShowAll] = useState(false)
 
   useEffect(() => {
-    setActiveIndex(0)
+    const nextIdx = Math.min(
+      Math.max(0, progress.focusIndexByGroup[focusId] ?? 0),
+      Math.max(0, (dataset.focusExercises[focusId]?.questionIds.length ?? 1) - 1),
+    )
+    setActiveIndex(nextIdx)
     setShowAll(false)
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [focusId])
+
+  useEffect(() => {
+    onChangeQuestionIndex(focusId, activeIndex)
+  }, [focusId, activeIndex, onChangeQuestionIndex])
 
   if (!group) {
     return (
@@ -147,17 +162,23 @@ export function FocusExerciseView({
       <div className="slide-stage">
         <div className="practice-list">
           {visibleList.map(({ q, idx }) => (
-            <PracticeQuestionCard
-              key={q.id}
-              question={q}
-              indexLabel={`第 ${idx + 1} 题`}
-              selectedOption={progress.answeredOptions[q.id]}
-              draftText={progress.subjectiveDrafts[q.id]}
-              isCompleted={Boolean(progress.completedQuestions[q.id])}
-              onSelectOption={onSelectOption}
-              onChangeDraft={onChangeDraft}
-              onToggleComplete={onToggleQuestionComplete}
-            />
+            <div key={q.id} className="focus-question-wrap">
+              <FormulaQuantityAtlas
+                kind={inferAtlasKindFromText(q.chapterId, q.stemMarkdown)}
+                showFormula
+                compact
+              />
+              <PracticeQuestionCard
+                question={q}
+                indexLabel={`第 ${idx + 1} 题`}
+                selectedOption={progress.answeredOptions[q.id]}
+                draftText={progress.subjectiveDrafts[q.id]}
+                isCompleted={Boolean(progress.completedQuestions[q.id])}
+                onSelectOption={onSelectOption}
+                onChangeDraft={onChangeDraft}
+                onToggleComplete={onToggleQuestionComplete}
+              />
+            </div>
           ))}
         </div>
 

@@ -7,6 +7,11 @@ export const EMPTY_PROGRESS: ProgressState = {
   answeredOptions: {},
   subjectiveDrafts: {},
   completedQuestions: {},
+  lastRoute: undefined,
+  slideIndexByTopic: {},
+  focusIndexByGroup: {},
+  streamAllByTopic: {},
+  updatedAt: undefined,
 }
 
 export function loadProgress(): ProgressState {
@@ -19,6 +24,11 @@ export function loadProgress(): ProgressState {
       answeredOptions: parsed.answeredOptions ?? {},
       subjectiveDrafts: parsed.subjectiveDrafts ?? {},
       completedQuestions: parsed.completedQuestions ?? {},
+      lastRoute: parsed.lastRoute,
+      slideIndexByTopic: parsed.slideIndexByTopic ?? {},
+      focusIndexByGroup: parsed.focusIndexByGroup ?? {},
+      streamAllByTopic: parsed.streamAllByTopic ?? {},
+      updatedAt: parsed.updatedAt,
     }
   } catch {
     return { ...EMPTY_PROGRESS }
@@ -27,7 +37,10 @@ export function loadProgress(): ProgressState {
 
 export function saveProgress(state: ProgressState): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ ...state, updatedAt: Date.now() }),
+    )
   } catch {
     // Ignore storage quota errors in private browsing modes
   }

@@ -49,6 +49,15 @@
   --color-success-tint: oklch(90% 0.03 148);
   --color-scrim: oklch(17% 0.012 60 / 0.86);
 
+  --fqa-a: oklch(48% 0.13 62);
+  --fqa-a-tint: oklch(91% 0.03 70);
+  --fqa-b: oklch(40% 0.11 248);
+  --fqa-b-tint: oklch(91% 0.025 245);
+  --fqa-c: oklch(44% 0.13 32);
+  --fqa-c-tint: oklch(91% 0.028 34);
+  --fqa-d: oklch(40% 0.10 154);
+  --fqa-d-tint: oklch(90% 0.028 152);
+
   --font-display: "Zilla Slab", "Noto Serif SC", "Songti SC", "PingFang SC", ui-serif, Georgia, serif;
   --font-body: "Spectral", "PingFang SC", "Noto Serif SC", "Hiragino Sans GB", "Microsoft YaHei", ui-serif, Georgia, serif;
   --font-outlier: "Libre Franklin", "PingFang SC", ui-sans-serif, sans-serif;
