@@ -9,10 +9,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@types/three": "^0.188.0",
     "katex": "^0.16.21",
     "lucide-react": "^0.475.0",
+    "plotly.js-basic-dist-min": "^4.4.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/katex": "^0.16.7",

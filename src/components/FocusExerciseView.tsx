@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Layers, LayoutGrid } from 'lucide-react'
 import type { CramDataset, ProgressState } from '../types'
 import { PracticeQuestionCard } from './PracticeQuestionCard'
-import { FormulaQuantityAtlas } from './formulaAtlas/FormulaQuantityAtlas'
+import { PhysLabStudio } from './physLab/PhysLabStudio'
 import { inferAtlasKindFromText } from './formulaAtlas/formulaQuantityData'
 
 interface FocusExerciseViewProps {
@@ -163,10 +163,11 @@ export function FocusExerciseView({
         <div className="practice-list">
           {visibleList.map(({ q, idx }) => (
             <div key={q.id} className="focus-question-wrap">
-              <FormulaQuantityAtlas
+              <PhysLabStudio
                 kind={inferAtlasKindFromText(q.chapterId, q.stemMarkdown)}
-                showFormula
+                showFormulaHeader
                 compact
+                bypassPredictionGate
               />
               <PracticeQuestionCard
                 question={q}

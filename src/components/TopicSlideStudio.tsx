@@ -14,7 +14,7 @@ import type { CramDataset, CramSlide, ProgressState } from '../types'
 import { slideCheckKey } from '../utils/storage'
 import { DisplayFormula, RichMath } from './RichMath'
 import { PracticeQuestionCard } from './PracticeQuestionCard'
-import { FormulaQuantityAtlas } from './formulaAtlas/FormulaQuantityAtlas'
+import { PhysLabStudio } from './physLab/PhysLabStudio'
 import {
   TOPIC_ID_TO_ATLAS_KIND,
   inferAtlasKindFromText,
@@ -447,7 +447,7 @@ export function TopicSlideStudio({
                   </aside>
                 </div>
 
-                <FormulaQuantityAtlas
+                <PhysLabStudio
                   kind={resolveSlideAtlasKind(topicId, slide)}
                 />
               </section>
