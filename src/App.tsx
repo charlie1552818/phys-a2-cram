@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ExternalLink, RotateCcw } from 'lucide-react'
+import { ExternalLink, RefreshCw, RotateCcw } from 'lucide-react'
 import type { CramDataset, ProgressState } from './types'
 import {
   EMPTY_PROGRESS,
@@ -10,6 +10,7 @@ import {
 import { OutlineHome } from './components/OutlineHome'
 import { TopicSlideStudio } from './components/TopicSlideStudio'
 import { FocusExerciseView } from './components/FocusExerciseView'
+import { PwaInstallAction } from './components/PwaInstallAction'
 
 type RouteState =
   | { view: 'home' }
@@ -36,7 +37,17 @@ export function App() {
   const [route, setRoute] = useState<RouteState>(() => parseHash())
   const [autoResumeBanner, setAutoResumeBanner] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [swWaitingWorker, setSwWaitingWorker] = useState<ServiceWorker | null>(null)
   const autoResumedRef = useRef(false)
+
+  useEffect(() => {
+    const onSwUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<{ worker?: ServiceWorker }>).detail
+      if (detail?.worker) setSwWaitingWorker(detail.worker)
+    }
+    window.addEventListener('phys-cram-sw-update', onSwUpdate)
+    return () => window.removeEventListener('phys-cram-sw-update', onSwUpdate)
+  }, [])
 
   useEffect(() => {
     const onHashChange = () => setRoute(parseHash())
@@ -296,9 +307,40 @@ export function App() {
                 返回提纲原文
               </button>
             )}
+            <PwaInstallAction
+              appName="大学物理 A(2) 考前冲刺"
+              shortName="大物考前冲刺"
+              canonicalUrl="https://charlie1552818.github.io/phys-a2-cram/"
+              variant="masthead"
+            />
           </nav>
         </div>
       </header>
+
+      {swWaitingWorker && (
+        <div className="resume-banner" role="status">
+          <div className="container resume-banner__inner">
+            <span className="resume-banner__text">发现新版本复习内容，点击更新后即可生效。</span>
+            <div className="resume-banner__actions">
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => swWaitingWorker.postMessage({ type: 'SKIP_WAITING' })}
+              >
+                <RefreshCw size={14} aria-hidden="true" />
+                <span>立即更新</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn--subtle"
+                onClick={() => setSwWaitingWorker(null)}
+              >
+                稍后
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {autoResumeBanner && (
         <div className="resume-banner" role="status">
@@ -387,6 +429,12 @@ export function App() {
             依据 2026 秋大学物理 A(2) 官方复习要点原文编排，汇总全部 36 份课堂主课件与雨课堂讲义，并直接关联历年真题、官方模拟卷与教材重点习题。每次打卡、作答与浏览位置均自动保存在当前设备浏览器缓存中，下次打开自动续接进度。
           </p>
           <div className="site-footer__actions">
+            <PwaInstallAction
+              appName="大学物理 A(2) 考前冲刺"
+              shortName="大物考前冲刺"
+              canonicalUrl="https://charlie1552818.github.io/phys-a2-cram/"
+              variant="footer"
+            />
             <a
               className="btn btn--secondary"
               href="https://charlie1552818.github.io/phys-exam-studio/"
