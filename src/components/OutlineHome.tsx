@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, BookOpen } from 'lucide-react'
+import { ArrowRight, BookOpen, Presentation } from 'lucide-react'
 import type { CramDataset, ProgressState } from '../types'
 import { slideCheckKey } from '../utils/storage'
 
@@ -8,17 +8,21 @@ interface OutlineHomeProps {
   progress: ProgressState
   onOpenTopic: (topicId: string) => void
   onOpenFocus: (focusId: string) => void
+  onOpenDeck: (deckId: string) => void
 }
 
 type FilterMode = 'all' | 'todo' | 'done'
+type DeckFilter = 'all' | 'main' | 'rc'
 
 export function OutlineHome({
   dataset,
   progress,
   onOpenTopic,
   onOpenFocus,
+  onOpenDeck,
 }: OutlineHomeProps) {
   const [filterMode, setFilterMode] = useState<FilterMode>('all')
+  const [deckFilter, setDeckFilter] = useState<DeckFilter>('all')
 
   const getTopicProgress = (topicId: string) => {
     const topic = dataset.topics[topicId]
@@ -45,6 +49,9 @@ export function OutlineHome({
   const canResumeFocus =
     savedRoute?.view === 'focus' &&
     Boolean(savedRoute.id && dataset.focusExercises[savedRoute.id])
+  const canResumeDeck =
+    savedRoute?.view === 'deck' &&
+    Boolean(savedRoute.id && (dataset.decks ?? []).some((d) => d.deckId === savedRoute.id))
 
   const resumeSlidePos =
     canResumeTopic && savedRoute?.id
@@ -54,10 +61,21 @@ export function OutlineHome({
     canResumeFocus && savedRoute?.id
       ? (progress.focusIndexByGroup[savedRoute.id] ?? 0) + 1
       : 1
+  const resumeDeckPos =
+    canResumeDeck && savedRoute?.id
+      ? (progress.slideIndexByTopic[`deck:${savedRoute.id}`] ?? 0) + 1
+      : 1
 
   const masteredCount = orderedTopicIds.filter(
     (tid) => getTopicProgress(tid).mastered,
   ).length
+
+  const decks = dataset.decks ?? []
+  const filteredDecks = decks.filter((d) => {
+    if (deckFilter === 'main') return !d.isRainClassroom
+    if (deckFilter === 'rc') return d.isRainClassroom
+    return true
+  })
 
   return (
     <main className="container">
@@ -68,7 +86,7 @@ export function OutlineHome({
               {dataset.header.title}
             </h1>
             <p className="hero__lead">
-              完整照录官方复习提纲原文，点击文中任意考点短语，立即进入全部相关课件逐页打地卡、深度公式讲解与核心必刷真题。
+              完整照录官方复习提纲原文，整合全部 {dataset.stats.deckCount} 份课件共 {dataset.stats.uniqueRenderedSlides} 页，并汇集全部课堂练习题、课后练习题、课件例题与教材点名习题共 {dataset.stats.embeddedQuestions} 题。
             </p>
           </div>
           <div className="hero__actions">
@@ -78,9 +96,7 @@ export function OutlineHome({
                 className="btn btn--primary"
                 onClick={() => onOpenTopic(savedRoute.id!)}
               >
-                <span>
-                  继续上次进度：第 {resumeSlidePos} 页
-                </span>
+                <span>继续上次进度：第 {resumeSlidePos} 页</span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
             ) : canResumeFocus && savedRoute?.id ? (
@@ -89,9 +105,16 @@ export function OutlineHome({
                 className="btn btn--primary"
                 onClick={() => onOpenFocus(savedRoute.id!)}
               >
-                <span>
-                  继续上次重点题：第 {resumeFocusPos} 题
-                </span>
+                <span>继续上次习题：第 {resumeFocusPos} 题</span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            ) : canResumeDeck && savedRoute?.id ? (
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => onOpenDeck(savedRoute.id!)}
+              >
+                <span>继续上次课件：第 {resumeDeckPos} 页</span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
             ) : (
@@ -107,8 +130,13 @@ export function OutlineHome({
               )
             )}
             <a className="btn btn--secondary" href="#verbatim-outline">
-              <span>浏览提纲原文</span>
+              <span>提纲原文</span>
             </a>
+            {decks.length > 0 && (
+              <a className="btn btn--subtle" href="#all-ppt-decks">
+                <span>全部 {decks.length} 份课件</span>
+              </a>
+            )}
           </div>
         </div>
 
@@ -151,7 +179,7 @@ export function OutlineHome({
 
         <div className="outline-toolbar">
           <p className="outline-toolbar__hint">
-            以下各节均严格保持官方提纲原字，带下划线的 32 项考点均可直接点击跳转全部关联 PPT 课件。
+            以下各节严格保持官方提纲原字，带下划线的 32 项考点直连全部 36 份课件相关页面，每节下方按钮汇总对应点名例题、思考题、教材习题、课件例题、课堂练习题与课后练习题。
           </p>
           <div className="outline-filter" role="group" aria-label="考点掌握状态筛选">
             <button
@@ -246,7 +274,7 @@ export function OutlineHome({
                           >
                             <BookOpen size={15} aria-hidden="true" />
                             <span>
-                              演练 {group.questionIds.length} 道重点题
+                              全量演练 {group.questionIds.length} 题
                             </span>
                           </button>
                         </div>
@@ -259,6 +287,73 @@ export function OutlineHome({
           })}
         </div>
       </section>
+
+      {decks.length > 0 && (
+        <section
+          id="all-ppt-decks"
+          className="deck-directory"
+          aria-labelledby="all-ppt-decks-heading"
+        >
+          <hr className="rule--double" />
+          <div className="deck-directory__head">
+            <div>
+              <h2 id="all-ppt-decks-heading" className="deck-directory__title">
+                全部 {decks.length} 份教学与雨课堂课件逐页直达
+              </h2>
+              <p className="outline-toolbar__hint">
+                完整收录全部 {dataset.stats.uniqueRenderedSlides} 页幻灯片，点击任意课件即可从第 1 页至末页逐页打卡并查看配套练习题。
+              </p>
+            </div>
+            <div className="outline-filter" role="group" aria-label="课件类型筛选">
+              <button
+                type="button"
+                className={`filter-tab ${deckFilter === 'all' ? 'filter-tab--active' : ''}`}
+                onClick={() => setDeckFilter('all')}
+              >
+                全部 {decks.length} 份
+              </button>
+              <button
+                type="button"
+                className={`filter-tab ${deckFilter === 'main' ? 'filter-tab--active' : ''}`}
+                onClick={() => setDeckFilter('main')}
+              >
+                教学主课件 {decks.filter((d) => !d.isRainClassroom).length} 份
+              </button>
+              <button
+                type="button"
+                className={`filter-tab ${deckFilter === 'rc' ? 'filter-tab--active' : ''}`}
+                onClick={() => setDeckFilter('rc')}
+              >
+                雨课堂补录 {decks.filter((d) => d.isRainClassroom).length} 份
+              </button>
+            </div>
+          </div>
+
+          <div className="deck-grid">
+            {filteredDecks.map((deck) => {
+              const donePages = deck.slides.filter(
+                (s) => progress.checkedSlides[slideCheckKey(s.topicId, s.slideId)],
+              ).length
+              return (
+                <button
+                  key={deck.deckId}
+                  type="button"
+                  className="deck-row"
+                  onClick={() => onOpenDeck(deck.deckId)}
+                >
+                  <span className="deck-row__main">
+                    <Presentation size={15} aria-hidden="true" />
+                    <span className="deck-row__name">{deck.origName}</span>
+                  </span>
+                  <span className="deck-row__meta agate">
+                    {donePages} / {deck.pageCount} 页
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
     </main>
   )
 }

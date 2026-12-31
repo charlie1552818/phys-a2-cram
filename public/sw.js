@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'phys-a2-cram-shell-v2';
-const RUNTIME_CACHE = 'phys-a2-cram-runtime-v2';
+const SHELL_CACHE = 'phys-a2-cram-shell-v3';
+const RUNTIME_CACHE = 'phys-a2-cram-runtime-v3';
 const MAX_RUNTIME_ENTRIES = 320;
 
 const BASE = self.registration.scope;

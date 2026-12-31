@@ -18,6 +18,7 @@ export interface CramQuestion {
   sourceLabel: string
   hasDiagram: boolean
   isRealExam: boolean
+  category?: string
 }
 
 export interface CramSlide {
@@ -33,6 +34,22 @@ export interface CramSlide {
   keyFormulas: string[]
   examPitfalls: string[]
   questionIds: string[]
+}
+
+export interface CramDeckSlide extends CramSlide {
+  topicId: string
+  topicLabel: string
+}
+
+export interface CramDeck {
+  deckId: string
+  docFile: string
+  origName: string
+  moduleNum: number
+  chapterId: string
+  isRainClassroom: boolean
+  pageCount: number
+  slides: CramDeckSlide[]
 }
 
 export interface CramTopic {
@@ -79,10 +96,11 @@ export interface CramDataset {
   topics: Record<string, CramTopic>
   focusExercises: Record<string, FocusExerciseGroup>
   questions: Record<string, CramQuestion>
+  decks?: CramDeck[]
 }
 
 export interface SavedRoute {
-  view: 'home' | 'topic' | 'focus'
+  view: 'home' | 'topic' | 'focus' | 'deck'
   id?: string
   label?: string
 }

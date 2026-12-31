@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ChevronLeft, ChevronRight, Layers, LayoutGrid } from 'lucide-react'
 import type { CramDataset, ProgressState } from '../types'
 import { PracticeQuestionCard } from './PracticeQuestionCard'
@@ -16,6 +16,17 @@ interface FocusExerciseViewProps {
   onToggleQuestionComplete: (questionId: string) => void
 }
 
+const CATEGORY_ORDER = [
+  '全部',
+  '考纲点名例题与思考题',
+  '教材课后习题',
+  '课件例题',
+  '课堂练习题',
+  '课后练习题',
+  '本地错题记录',
+  '模拟与真题',
+] as const
+
 export function FocusExerciseView({
   dataset,
   focusId,
@@ -27,13 +38,43 @@ export function FocusExerciseView({
   onToggleQuestionComplete,
 }: FocusExerciseViewProps) {
   const group = dataset.focusExercises[focusId]
-  const maxIdx = Math.max(0, (group?.questionIds.length ?? 1) - 1)
+  const [selectedCat, setSelectedCat] = useState<string>('全部')
+  const [showAll, setShowAll] = useState(false)
+
+  const allQuestions = useMemo(
+    () =>
+      (group?.questionIds ?? [])
+        .map((qid) => dataset.questions[qid])
+        .filter(Boolean),
+    [group, dataset.questions],
+  )
+
+  const categoryCounts = useMemo(() => {
+    const map: Record<string, number> = { 全部: allQuestions.length }
+    for (const q of allQuestions) {
+      const cat = q.category || '模拟与真题'
+      map[cat] = (map[cat] ?? 0) + 1
+    }
+    return map
+  }, [allQuestions])
+
+  const availableCategories = useMemo(
+    () => CATEGORY_ORDER.filter((cat) => (categoryCounts[cat] ?? 0) > 0),
+    [categoryCounts],
+  )
+
+  const questions = useMemo(() => {
+    if (selectedCat === '全部') return allQuestions
+    return allQuestions.filter((q) => (q.category || '模拟与真题') === selectedCat)
+  }, [allQuestions, selectedCat])
+
+  const maxIdx = Math.max(0, questions.length - 1)
   const [activeIndex, setActiveIndex] = useState(() =>
     Math.min(Math.max(0, progress.focusIndexByGroup[focusId] ?? 0), maxIdx),
   )
-  const [showAll, setShowAll] = useState(false)
 
   useEffect(() => {
+    setSelectedCat('全部')
     const nextIdx = Math.min(
       Math.max(0, progress.focusIndexByGroup[focusId] ?? 0),
       Math.max(0, (dataset.focusExercises[focusId]?.questionIds.length ?? 1) - 1),
@@ -44,8 +85,16 @@ export function FocusExerciseView({
   }, [focusId])
 
   useEffect(() => {
-    onChangeQuestionIndex(focusId, activeIndex)
-  }, [focusId, activeIndex, onChangeQuestionIndex])
+    if (activeIndex > maxIdx) {
+      setActiveIndex(0)
+    }
+  }, [activeIndex, maxIdx])
+
+  useEffect(() => {
+    if (selectedCat === '全部') {
+      onChangeQuestionIndex(focusId, activeIndex)
+    }
+  }, [focusId, activeIndex, selectedCat, onChangeQuestionIndex])
 
   if (!group) {
     return (
@@ -63,9 +112,6 @@ export function FocusExerciseView({
   }
 
   const moduleInfo = dataset.modules.find((m) => m.moduleNum === group.moduleNum)
-  const questions = group.questionIds
-    .map((qid) => dataset.questions[qid])
-    .filter(Boolean)
 
   const doneCount = questions.filter(
     (q) =>
@@ -73,10 +119,11 @@ export function FocusExerciseView({
       Boolean(progress.completedQuestions[q.id]),
   ).length
 
+  const safeIdx = Math.min(activeIndex, Math.max(0, questions.length - 1))
   const visibleList = showAll
     ? questions.map((q, idx) => ({ q, idx }))
-    : questions[activeIndex]
-      ? [{ q: questions[activeIndex], idx: activeIndex }]
+    : questions[safeIdx]
+      ? [{ q: questions[safeIdx], idx: safeIdx }]
       : []
 
   return (
@@ -91,7 +138,7 @@ export function FocusExerciseView({
           <span>返回提纲原文</span>
         </button>
         <span className="agate">
-          已完成 {doneCount} / {questions.length} 题
+          当前分类已完成 {doneCount} / {questions.length} 题
         </span>
       </div>
 
@@ -99,14 +146,33 @@ export function FocusExerciseView({
         {moduleInfo && (
           <p className="studio__module-line">{moduleInfo.moduleTitle}</p>
         )}
-        <h1 className="studio__title">官方提纲指定重点习题</h1>
+        <h1 className="studio__title">官方提纲点名题与课堂课后全量训练</h1>
         <p className="studio__summary">{group.lineText}</p>
       </header>
 
-      <section className="card-tracker" aria-label="重点习题答题卡">
+      <section className="card-tracker" aria-label="习题分类筛选与答题卡">
+        <div className="focus-cat-tabs" role="tablist" aria-label="按题源分类筛选">
+          {availableCategories.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              role="tab"
+              aria-selected={selectedCat === cat}
+              className={`filter-tab ${selectedCat === cat ? 'filter-tab--active' : ''}`}
+              onClick={() => {
+                setSelectedCat(cat)
+                setActiveIndex(0)
+                setShowAll(false)
+              }}
+            >
+              {cat} {categoryCounts[cat]}
+            </button>
+          ))}
+        </div>
+
         <div className="card-tracker__top">
           <h2 className="card-tracker__heading">
-            习题答题卡，共 {questions.length} 题
+            {selectedCat}答题卡，共 {questions.length} 题
           </h2>
           <button
             type="button"
@@ -121,7 +187,7 @@ export function FocusExerciseView({
             ) : (
               <>
                 <Layers size={16} aria-hidden="true" />
-                <span>展开全部题目</span>
+                <span>展开当前列表</span>
               </>
             )}
           </button>
@@ -129,7 +195,7 @@ export function FocusExerciseView({
 
         <div className="card-grid">
           {questions.map((q, idx) => {
-            const isActive = !showAll && idx === activeIndex
+            const isActive = !showAll && idx === safeIdx
             const isDone =
               Boolean(progress.answeredOptions[q.id]) ||
               Boolean(progress.completedQuestions[q.id])
@@ -171,7 +237,7 @@ export function FocusExerciseView({
               />
               <PracticeQuestionCard
                 question={q}
-                indexLabel={`第 ${idx + 1} 题`}
+                indexLabel={`第 ${idx + 1} 题 · ${q.category || q.type}`}
                 selectedOption={progress.answeredOptions[q.id]}
                 draftText={progress.subjectiveDrafts[q.id]}
                 isCompleted={Boolean(progress.completedQuestions[q.id])}
@@ -188,19 +254,19 @@ export function FocusExerciseView({
             <button
               type="button"
               className="btn btn--secondary"
-              disabled={activeIndex === 0}
+              disabled={safeIdx === 0}
               onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
             >
               <ChevronLeft size={16} aria-hidden="true" />
               <span>上一题</span>
             </button>
             <span className="slide-stepper__pos agate">
-              第 {activeIndex + 1} / {questions.length} 题
+              第 {safeIdx + 1} / {questions.length} 题
             </span>
             <button
               type="button"
               className="btn btn--primary"
-              disabled={activeIndex >= questions.length - 1}
+              disabled={safeIdx >= questions.length - 1}
               onClick={() =>
                 setActiveIndex((i) => Math.min(questions.length - 1, i + 1))
               }

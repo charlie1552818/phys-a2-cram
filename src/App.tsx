@@ -10,12 +10,14 @@ import {
 import { OutlineHome } from './components/OutlineHome'
 import { TopicSlideStudio } from './components/TopicSlideStudio'
 import { FocusExerciseView } from './components/FocusExerciseView'
+import { DeckSlideView } from './components/DeckSlideView'
 import { PwaInstallAction } from './components/PwaInstallAction'
 
 type RouteState =
   | { view: 'home' }
   | { view: 'topic'; id: string }
   | { view: 'focus'; id: string }
+  | { view: 'deck'; id: string }
 
 function parseHash(): RouteState {
   const hash = window.location.hash.replace(/^#/, '')
@@ -26,6 +28,10 @@ function parseHash(): RouteState {
   const focusMatch = hash.match(/^\/focus\/([^/?#]+)/)
   if (focusMatch) {
     return { view: 'focus', id: decodeURIComponent(focusMatch[1]) }
+  }
+  const deckMatch = hash.match(/^\/deck\/([^/?#]+)/)
+  if (deckMatch) {
+    return { view: 'deck', id: decodeURIComponent(deckMatch[1]) }
   }
   return { view: 'home' }
 }
@@ -90,6 +96,17 @@ export function App() {
       setAutoResumeBanner(
         `已从当前设备缓存续接上次重点习题位置：第 ${qIdx} 题`,
       )
+    } else if (
+      saved.view === 'deck' &&
+      (dataset.decks ?? []).some((d) => d.deckId === saved.id)
+    ) {
+      const deck = (dataset.decks ?? []).find((d) => d.deckId === saved.id)!
+      const pIdx = (progress.slideIndexByTopic[`deck:${saved.id}`] ?? 0) + 1
+      window.location.hash = `/deck/${encodeURIComponent(saved.id)}`
+      setRoute({ view: 'deck', id: saved.id })
+      setAutoResumeBanner(
+        `已从当前设备缓存续接上次课件位置：${deck.origName}，第 ${pIdx} 页`,
+      )
     }
   }, [dataset, progress.lastRoute, progress.slideIndexByTopic, progress.focusIndexByGroup])
 
@@ -127,6 +144,20 @@ export function App() {
       setProgress((prev) => ({
         ...prev,
         lastRoute: { view: 'focus', id: focusId, label },
+      }))
+    },
+    [dataset],
+  )
+
+  const navigateDeck = useCallback(
+    (deckId: string) => {
+      const label = (dataset?.decks ?? []).find((d) => d.deckId === deckId)?.origName
+      window.location.hash = `/deck/${encodeURIComponent(deckId)}`
+      setRoute({ view: 'deck', id: deckId })
+      setAutoResumeBanner(null)
+      setProgress((prev) => ({
+        ...prev,
+        lastRoute: { view: 'deck', id: deckId, label },
       }))
     },
     [dataset],
@@ -390,6 +421,22 @@ export function App() {
           progress={progress}
           onOpenTopic={navigateTopic}
           onOpenFocus={navigateFocus}
+          onOpenDeck={navigateDeck}
+        />
+      )}
+
+      {dataset && route.view === 'deck' && (
+        <DeckSlideView
+          dataset={dataset}
+          deckId={route.id}
+          progress={progress}
+          onBackHome={navigateHome}
+          onOpenTopic={navigateTopic}
+          onChangeSlideIndex={handleChangeSlideIndex}
+          onToggleSlideChecked={handleToggleSlideChecked}
+          onSelectOption={handleSelectOption}
+          onChangeDraft={handleChangeDraft}
+          onToggleQuestionComplete={handleToggleQuestionComplete}
         />
       )}
 
