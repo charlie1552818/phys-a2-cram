@@ -17,15 +17,22 @@ interface FocusExerciseViewProps {
 }
 
 const CATEGORY_ORDER = [
+  '考纲点名原题',
   '全部',
-  '考纲点名例题与思考题',
-  '教材课后习题',
   '课件例题',
   '课堂练习题',
   '课后练习题',
-  '本地错题记录',
+  '教材课后习题',
+  '个人错题记录',
   '模拟与真题',
 ] as const
+
+const MISSING_PAPER_NOTICE: Record<string, string> = {
+  'focus-m1-1':
+    '原纸质教材第 11 章扫描页尚未录入，考纲点名思考题 11-4、5、6、8、10、11 与习题 11-4～20、26、28、33 可对照纸质书第 29 至 34 页复习；下方提供第 11 章课件例题、课堂练习与课后作业供配套演练。',
+  'focus-m1-2':
+    '第 12 章考纲点名例题 12-1、12-2、12-3 已完整收录于「考纲点名原题」页签；其余思考题 12-1～5、9、10 与习题 12-1～7、10～17、19、20 可对照纸质书第 58 至 62 页复习，或切换右侧页签刷配套课件例题与作业。',
+}
 
 export function FocusExerciseView({
   dataset,
@@ -38,9 +45,6 @@ export function FocusExerciseView({
   onToggleQuestionComplete,
 }: FocusExerciseViewProps) {
   const group = dataset.focusExercises[focusId]
-  const [selectedCat, setSelectedCat] = useState<string>('全部')
-  const [showAll, setShowAll] = useState(false)
-
   const allQuestions = useMemo(
     () =>
       (group?.questionIds ?? [])
@@ -50,13 +54,23 @@ export function FocusExerciseView({
   )
 
   const categoryCounts = useMemo(() => {
-    const map: Record<string, number> = { 全部: allQuestions.length }
+    const map: Record<string, number> = {
+      考纲点名原题: 0,
+      全部: allQuestions.length,
+    }
     for (const q of allQuestions) {
+      if (q.isSyllabusNamed) {
+        map['考纲点名原题'] += 1
+      }
       const cat = q.category || '模拟与真题'
       map[cat] = (map[cat] ?? 0) + 1
     }
     return map
   }, [allQuestions])
+
+  const defaultCat = (categoryCounts['考纲点名原题'] ?? 0) > 0 ? '考纲点名原题' : '课件例题'
+  const [selectedCat, setSelectedCat] = useState<string>(defaultCat)
+  const [showAll, setShowAll] = useState(false)
 
   const availableCategories = useMemo(
     () => CATEGORY_ORDER.filter((cat) => (categoryCounts[cat] ?? 0) > 0),
@@ -65,6 +79,9 @@ export function FocusExerciseView({
 
   const questions = useMemo(() => {
     if (selectedCat === '全部') return allQuestions
+    if (selectedCat === '考纲点名原题') {
+      return allQuestions.filter((q) => Boolean(q.isSyllabusNamed))
+    }
     return allQuestions.filter((q) => (q.category || '模拟与真题') === selectedCat)
   }, [allQuestions, selectedCat])
 
@@ -74,15 +91,24 @@ export function FocusExerciseView({
   )
 
   useEffect(() => {
-    setSelectedCat('全部')
+    const nextGroupQs = (dataset.focusExercises[focusId]?.questionIds ?? [])
+      .map((qid) => dataset.questions[qid])
+      .filter(Boolean)
+    const nextNamedCount = nextGroupQs.filter((q) => Boolean(q.isSyllabusNamed)).length
+    const nextDefaultCat = nextNamedCount > 0 ? '考纲点名原题' : '课件例题'
+    const nextLen =
+      nextNamedCount > 0
+        ? nextNamedCount
+        : nextGroupQs.filter((q) => q.category === '课件例题').length || nextGroupQs.length
+    setSelectedCat(nextDefaultCat)
     const nextIdx = Math.min(
       Math.max(0, progress.focusIndexByGroup[focusId] ?? 0),
-      Math.max(0, (dataset.focusExercises[focusId]?.questionIds.length ?? 1) - 1),
+      Math.max(0, nextLen - 1),
     )
     setActiveIndex(nextIdx)
     setShowAll(false)
     window.scrollTo({ top: 0, behavior: 'auto' })
-  }, [focusId])
+  }, [focusId, dataset.focusExercises, dataset.questions])
 
   useEffect(() => {
     if (activeIndex > maxIdx) {
@@ -91,10 +117,10 @@ export function FocusExerciseView({
   }, [activeIndex, maxIdx])
 
   useEffect(() => {
-    if (selectedCat === '全部') {
+    if (selectedCat === defaultCat) {
       onChangeQuestionIndex(focusId, activeIndex)
     }
-  }, [focusId, activeIndex, selectedCat, onChangeQuestionIndex])
+  }, [focusId, activeIndex, selectedCat, defaultCat, onChangeQuestionIndex])
 
   if (!group) {
     return (
@@ -146,8 +172,11 @@ export function FocusExerciseView({
         {moduleInfo && (
           <p className="studio__module-line">{moduleInfo.moduleTitle}</p>
         )}
-        <h1 className="studio__title">官方提纲点名题与课堂课后全量训练</h1>
+        <h1 className="studio__title">2026 考纲点名原题与配套题库</h1>
         <p className="studio__summary">{group.lineText}</p>
+        {MISSING_PAPER_NOTICE[focusId] && (
+          <p className="outline-toolbar__hint">{MISSING_PAPER_NOTICE[focusId]}</p>
+        )}
       </header>
 
       <section className="card-tracker" aria-label="习题分类筛选与答题卡">

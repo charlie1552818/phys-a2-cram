@@ -18,6 +18,7 @@ export interface CramQuestion {
   sourceLabel: string
   hasDiagram: boolean
   isRealExam: boolean
+  isSyllabusNamed?: boolean
   category?: string
 }
 

@@ -262,6 +262,9 @@ export function OutlineHome({
                     {mod.focusExerciseIds.map((fid) => {
                       const group = dataset.focusExercises[fid]
                       if (!group) return null
+                      const namedCount = group.questionIds.filter(
+                        (qid) => dataset.questions[qid]?.isSyllabusNamed,
+                      ).length
                       return (
                         <div key={fid} className="outline-exercise-row">
                           <span className="outline-exercise-row__text">
@@ -274,7 +277,9 @@ export function OutlineHome({
                           >
                             <BookOpen size={15} aria-hidden="true" />
                             <span>
-                              全量演练 {group.questionIds.length} 题
+                              {namedCount > 0
+                                ? `考纲原题 ${namedCount} 题 · 共 ${group.questionIds.length} 题`
+                                : `配套课件与作业 ${group.questionIds.length} 题`}
                             </span>
                           </button>
                         </div>
