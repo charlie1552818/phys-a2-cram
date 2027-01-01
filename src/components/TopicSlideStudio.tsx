@@ -428,6 +428,8 @@ export function TopicSlideStudio({
                     topicId,
                     `${slide.slideTitle} ${slide.outlineLink} ${slide.keyFormulas.join(' ')}`,
                   )}
+                  collapsible={streamAll}
+                  defaultExpanded={!streamAll}
                 />
               </section>
 

@@ -295,7 +295,14 @@ export function DeckSlideView({
                   </aside>
                 </div>
 
-                <PhysLabStudio kind={atlasKind} showFormulaHeader compact bypassPredictionGate />
+                <PhysLabStudio
+                  kind={atlasKind}
+                  showFormulaHeader
+                  compact
+                  bypassPredictionGate
+                  collapsible={streamAll}
+                  defaultExpanded={!streamAll}
+                />
               </section>
 
               {linkedQs.length > 0 && (

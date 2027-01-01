@@ -164,16 +164,26 @@ export function App() {
   )
 
   const handleChangeSlideIndex = useCallback((topicId: string, index: number) => {
+    const isDeck = topicId.startsWith('deck:')
+    const routeView = isDeck ? 'deck' : 'topic'
+    const routeId = isDeck ? topicId.slice(5) : topicId
     setProgress((prev) => {
-      if (prev.slideIndexByTopic[topicId] === index && prev.lastRoute?.id === topicId) {
+      if (
+        prev.slideIndexByTopic[topicId] === index &&
+        prev.lastRoute?.view === routeView &&
+        prev.lastRoute?.id === routeId
+      ) {
         return prev
       }
       return {
         ...prev,
         lastRoute: {
-          view: 'topic',
-          id: topicId,
-          label: prev.lastRoute?.id === topicId ? prev.lastRoute.label : undefined,
+          view: routeView,
+          id: routeId,
+          label:
+            prev.lastRoute?.view === routeView && prev.lastRoute?.id === routeId
+              ? prev.lastRoute.label
+              : undefined,
         },
         slideIndexByTopic: {
           ...prev.slideIndexByTopic,
@@ -488,7 +498,7 @@ export function App() {
               target="_blank"
               rel="noreferrer"
             >
-              <span>打开完整 38 套题库工作台</span>
+              <span>打开完整 39 套题库工作台</span>
               <ExternalLink size={15} aria-hidden="true" />
             </a>
             <button

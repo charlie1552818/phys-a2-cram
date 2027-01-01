@@ -9,7 +9,7 @@ export interface CramQuestion {
   paperTitle: string
   num: number
   type: string
-  score: number
+  score: number | string
   chapterId: string
   stemMarkdown: string
   options: QuestionOption[]

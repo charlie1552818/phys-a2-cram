@@ -62,7 +62,7 @@ export function FocusExerciseView({
     return map
   }, [allQuestions])
 
-  const defaultCat = (categoryCounts['考纲点名原题'] ?? 0) > 0 ? '考纲点名原题' : '课件例题'
+  const defaultCat = (categoryCounts['考纲点名原题'] ?? 0) > 0 ? '考纲点名原题' : '全部'
   const [selectedCat, setSelectedCat] = useState<string>(defaultCat)
   const [showAll, setShowAll] = useState(false)
 
@@ -89,11 +89,8 @@ export function FocusExerciseView({
       .map((qid) => dataset.questions[qid])
       .filter(Boolean)
     const nextNamedCount = nextGroupQs.filter((q) => Boolean(q.isSyllabusNamed)).length
-    const nextDefaultCat = nextNamedCount > 0 ? '考纲点名原题' : '课件例题'
-    const nextLen =
-      nextNamedCount > 0
-        ? nextNamedCount
-        : nextGroupQs.filter((q) => q.category === '课件例题').length || nextGroupQs.length
+    const nextDefaultCat = nextNamedCount > 0 ? '考纲点名原题' : '全部'
+    const nextLen = nextNamedCount > 0 ? nextNamedCount : nextGroupQs.length
     setSelectedCat(nextDefaultCat)
     const nextIdx = Math.min(
       Math.max(0, progress.focusIndexByGroup[focusId] ?? 0),
@@ -250,10 +247,15 @@ export function FocusExerciseView({
           {visibleList.map(({ q, idx }) => (
             <div key={q.id} className="focus-question-wrap">
               <PhysLabStudio
-                kind={inferAtlasKindFromText(q.chapterId, q.stemMarkdown)}
+                kind={inferAtlasKindFromText(
+                  q.chapterId,
+                  `${q.stemMarkdown} ${q.options.map((o) => o.text).join(' ')}`,
+                )}
                 showFormulaHeader
                 compact
                 bypassPredictionGate
+                collapsible={showAll}
+                defaultExpanded={!showAll}
               />
               <PracticeQuestionCard
                 question={q}

@@ -35,14 +35,23 @@ export function PracticeQuestionCard({
     officialKey.length > 0 &&
     selectedOption!.toUpperCase() === officialKey
 
+  const rawScore = String(question.score ?? '').trim()
+  const formattedScore = rawScore ? (rawScore.endsWith('分') ? rawScore : `${rawScore} 分`) : ''
+  const showCatSuffix =
+    Boolean(question.category) && !indexLabel.includes(question.category!)
+
   return (
     <article className="question-block">
       <div className="question-block__meta">
         <span className="question-block__source">
-          {indexLabel} {question.sourceLabel || question.paperTitle}
+          {question.isSyllabusNamed && (
+            <strong className="question-block__syl-badge">【考纲原题】</strong>
+          )}
+          {indexLabel}
+          {showCatSuffix ? ` · ${question.category}` : ''} {question.sourceLabel || question.paperTitle}
         </span>
         <span className="agate">
-          {question.type} {question.score} 分
+          {question.type} {formattedScore}
         </span>
       </div>
 
