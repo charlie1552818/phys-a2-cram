@@ -19,6 +19,7 @@ interface FocusExerciseViewProps {
 const CATEGORY_ORDER = [
   '考纲点名原题',
   '全部',
+  '考纲点名例题与思考题',
   '课件例题',
   '课堂练习题',
   '课后练习题',
@@ -26,13 +27,6 @@ const CATEGORY_ORDER = [
   '个人错题记录',
   '模拟与真题',
 ] as const
-
-const MISSING_PAPER_NOTICE: Record<string, string> = {
-  'focus-m1-1':
-    '原纸质教材第 11 章扫描页尚未录入，考纲点名思考题 11-4、5、6、8、10、11 与习题 11-4～20、26、28、33 可对照纸质书第 29 至 34 页复习；下方提供第 11 章课件例题、课堂练习与课后作业供配套演练。',
-  'focus-m1-2':
-    '第 12 章考纲点名例题 12-1、12-2、12-3 已完整收录于「考纲点名原题」页签；其余思考题 12-1～5、9、10 与习题 12-1～7、10～17、19、20 可对照纸质书第 58 至 62 页复习，或切换右侧页签刷配套课件例题与作业。',
-}
 
 export function FocusExerciseView({
   dataset,
@@ -174,9 +168,6 @@ export function FocusExerciseView({
         )}
         <h1 className="studio__title">2026 考纲点名原题与配套题库</h1>
         <p className="studio__summary">{group.lineText}</p>
-        {MISSING_PAPER_NOTICE[focusId] && (
-          <p className="outline-toolbar__hint">{MISSING_PAPER_NOTICE[focusId]}</p>
-        )}
       </header>
 
       <section className="card-tracker" aria-label="习题分类筛选与答题卡">
