@@ -14,7 +14,7 @@ import { slideCheckKey } from '../utils/storage'
 import { DisplayFormula, RichMath } from './RichMath'
 import { PracticeQuestionCard } from './PracticeQuestionCard'
 import { PhysLabStudio } from './physLab/PhysLabStudio'
-import { TOPIC_ID_TO_ATLAS_KIND, inferAtlasKindFromText } from './formulaAtlas/formulaQuantityData'
+import { resolveSlideAtlasKind } from './formulaAtlas/formulaQuantityData'
 
 interface DeckSlideViewProps {
   dataset: CramDataset
@@ -185,26 +185,38 @@ export function DeckSlideView({
           const linkedQs = slide.questionIds
             .map((qid) => dataset.questions[qid])
             .filter(Boolean)
-          const atlasKind =
-            TOPIC_ID_TO_ATLAS_KIND[slide.topicId] ??
-            inferAtlasKindFromText(deck.chapterId, `${slide.slideTitle} ${slide.outlineLink}`)
+          const atlasKind = resolveSlideAtlasKind(
+            slide.topicId,
+            `${slide.slideTitle} ${slide.outlineLink} ${slide.keyFormulas.join(' ')}`,
+            deck.chapterId,
+          )
 
           return (
             <article key={slide.slideId} className="slide-entry">
               <div className="slide-entry__bar">
-                <div className="slide-entry__meta">
-                  <span className="slide-entry__seq agate">
-                    第 {idx + 1} / {deck.pageCount} 页
-                  </span>
-                  <button
-                    type="button"
-                    className="masthead__navlink"
-                    onClick={() => onOpenTopic(slide.topicId)}
-                  >
-                    所属考纲考点：{slide.topicLabel}
-                  </button>
+                <div className="slide-entry__id">
+                  <h2 className="slide-entry__title">
+                    第 {idx + 1} / {deck.pageCount} 页：{slide.slideTitle}
+                  </h2>
+                  <p className="slide-entry__source">
+                    <button
+                      type="button"
+                      className="masthead__navlink"
+                      onClick={() => onOpenTopic(slide.topicId)}
+                    >
+                      所属考纲考点：{slide.topicLabel}
+                    </button>
+                  </p>
                 </div>
                 <div className="slide-entry__actions">
+                  <button
+                    type="button"
+                    className={`btn ${isChecked ? 'btn--checked' : 'btn--primary'}`}
+                    onClick={() => onToggleSlideChecked(slide.topicId, slide.slideId)}
+                  >
+                    <Check size={16} aria-hidden="true" />
+                    <span>{isChecked ? '已掌握打卡' : '标记该页已掌握'}</span>
+                  </button>
                   <button
                     type="button"
                     className="btn btn--subtle"
@@ -213,44 +225,54 @@ export function DeckSlideView({
                     <Maximize2 size={15} aria-hidden="true" />
                     <span>放大原图</span>
                   </button>
-                  <button
-                    type="button"
-                    className={`btn ${isChecked ? 'btn--checked' : 'btn--primary'}`}
-                    onClick={() => onToggleSlideChecked(slide.topicId, slide.slideId)}
-                  >
-                    <Check size={16} aria-hidden="true" />
-                    <span>{isChecked ? '已打卡掌握' : '打卡标记已学'}</span>
-                  </button>
                 </div>
               </div>
 
-              <h3 className="slide-entry__title">{slide.slideTitle}</h3>
-
-              <figure className="slide-frame">
-                <img
-                  src={resolveSlideSrc(slide.imageUrl)}
-                  alt={`${deck.origName} 第 ${slide.slideNum} 页：${slide.slideTitle}`}
-                  loading="lazy"
-                  className="slide-frame__img"
+              <figure className="slide-figure">
+                <button
+                  type="button"
+                  className="slide-figure__btn"
                   onClick={() => setLightboxSlide(slide)}
-                />
+                  aria-label={`放大查看课件图：${slide.slideTitle}`}
+                >
+                  <img
+                    src={resolveSlideSrc(slide.imageUrl)}
+                    alt={`${deck.origName} 第 ${slide.slideNum} 页：${slide.slideTitle}`}
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    className="slide-figure__img"
+                  />
+                </button>
+                <figcaption className="slide-figure__caption">
+                  <span>
+                    {deck.origName}，第 {slide.slideNum} 页
+                  </span>
+                  <span>点击课件图可全屏清晰查看公式与图示</span>
+                </figcaption>
               </figure>
 
-              <div className="annotation">
+              <section className="annotation" aria-label="该页深度批注与讲解">
+                <div className="annotation__head">
+                  <h3 className="annotation__title">深度批注与考纲讲解</h3>
+                </div>
                 <div className="annotation__grid">
                   <div className="annotation__main">
-                    <h4 className="annotation__label">提纲定位与逐页讲解</h4>
-                    <p className="annotation__outline">
-                      <RichMath text={slide.outlineLink} />
-                    </p>
-                    <div className="annotation__prose">
-                      <RichMath text={slide.deepExplanation} />
+                    <div>
+                      <h4 className="annotation__subhead">紧扣提纲要求</h4>
+                      <div className="annotation__outline-tie">
+                        <RichMath text={slide.outlineLink} />
+                      </div>
+                    </div>
+                    <div>
+                      <h4 className="annotation__subhead">课件逐页精讲</h4>
+                      <div className="annotation__prose">
+                        <RichMath text={slide.deepExplanation} />
+                      </div>
                     </div>
                   </div>
                   <aside className="annotation__side">
                     {slide.keyFormulas.length > 0 && (
-                      <div className="annotation__block">
-                        <h4 className="annotation__label">核心公式</h4>
+                      <div>
+                        <h4 className="annotation__subhead">核心公式</h4>
                         <div className="formula-list">
                           {slide.keyFormulas.map((tex, fIdx) => (
                             <DisplayFormula key={fIdx} tex={tex} />
@@ -259,12 +281,12 @@ export function DeckSlideView({
                       </div>
                     )}
                     {slide.examPitfalls.length > 0 && (
-                      <div className="annotation__block">
-                        <h4 className="annotation__label">高频易错提醒</h4>
+                      <div>
+                        <h4 className="annotation__subhead">考场易错点</h4>
                         <ul className="pitfall-list">
                           {slide.examPitfalls.map((pit, pIdx) => (
                             <li key={pIdx}>
-                              <RichMath text={pit} />
+                              <RichMath text={pit} inline />
                             </li>
                           ))}
                         </ul>
@@ -274,11 +296,18 @@ export function DeckSlideView({
                 </div>
 
                 <PhysLabStudio kind={atlasKind} showFormulaHeader compact bypassPredictionGate />
-              </div>
+              </section>
 
               {linkedQs.length > 0 && (
-                <section className="slide-practice" aria-label="当前页配套练习">
-                  <h4 className="annotation__label">配套课堂与课后练习，共 {linkedQs.length} 题</h4>
+                <section className="practice-section" aria-label="当前页配套练习">
+                  <div className="practice-section__head">
+                    <h3 className="annotation__title">
+                      对应核心必刷题，共 {linkedQs.length} 道
+                    </h3>
+                    <span className="slide-stepper__pos">
+                      独立写出选项或草稿后再展开完整推导解析
+                    </span>
+                  </div>
                   <div className="practice-list">
                     {linkedQs.map((q, qIdx) => (
                       <PracticeQuestionCard
@@ -335,21 +364,24 @@ export function DeckSlideView({
           aria-label="放大查看课件原图"
           onClick={() => setLightboxSlide(null)}
         >
-          <div className="lightbox__content" onClick={(e) => e.stopPropagation()}>
+          <div className="lightbox__bar" onClick={(e) => e.stopPropagation()}>
+            <span>
+              {deck.origName}，第 {lightboxSlide.slideNum} 页：{lightboxSlide.slideTitle}
+            </span>
             <button
               type="button"
-              className="btn btn--primary lightbox__close"
+              className="lightbox__close"
               onClick={() => setLightboxSlide(null)}
             >
               <X size={16} aria-hidden="true" />
-              <span>关闭大图</span>
             </button>
-            <img
-              src={resolveSlideSrc(lightboxSlide.imageUrl)}
-              alt={lightboxSlide.slideTitle}
-              className="lightbox__img"
-            />
           </div>
+          <img
+            src={resolveSlideSrc(lightboxSlide.imageUrl)}
+            alt={lightboxSlide.slideTitle}
+            className="lightbox__img"
+            onClick={(e) => e.stopPropagation()}
+          />
         </div>
       )}
     </main>

@@ -15,11 +15,7 @@ import { slideCheckKey } from '../utils/storage'
 import { DisplayFormula, RichMath } from './RichMath'
 import { PracticeQuestionCard } from './PracticeQuestionCard'
 import { PhysLabStudio } from './physLab/PhysLabStudio'
-import {
-  TOPIC_ID_TO_ATLAS_KIND,
-  inferAtlasKindFromText,
-  type FormulaAtlasKind,
-} from './formulaAtlas/formulaQuantityData'
+import { resolveSlideAtlasKind } from './formulaAtlas/formulaQuantityData'
 
 interface TopicSlideStudioProps {
   dataset: CramDataset
@@ -33,26 +29,6 @@ interface TopicSlideStudioProps {
   onSelectOption: (questionId: string, optionKey: string) => void
   onChangeDraft: (questionId: string, text: string) => void
   onToggleQuestionComplete: (questionId: string) => void
-}
-
-function resolveSlideAtlasKind(topicId: string, slide: CramSlide): FormulaAtlasKind {
-  const combined = `${slide.slideTitle} ${slide.outlineLink} ${slide.keyFormulas.join(' ')}`
-  if (topicId === 't15-induced-e-emf' && /位移电流|麦克斯韦|电磁波|坡印廷/.test(combined)) {
-    return 'ch14_maxwell_wave'
-  }
-  if (topicId === 't10-lorentz-ampere-force' && /安培力|弯曲.*导线|磁力矩/.test(combined)) {
-    return 'ch13_ampere_force_media'
-  }
-  if (topicId === 't01-coulomb' && /电通量|高斯/.test(combined)) {
-    return 'ch11_gauss_radial'
-  }
-  if (topicId === 't03-gauss-law' && /偏心|挖去|割补|空腔|顶角/.test(combined)) {
-    return 'ch11_cavity_flux'
-  }
-  if (TOPIC_ID_TO_ATLAS_KIND[topicId]) {
-    return TOPIC_ID_TO_ATLAS_KIND[topicId]
-  }
-  return inferAtlasKindFromText('ch11', combined)
 }
 
 export function TopicSlideStudio({
@@ -448,7 +424,10 @@ export function TopicSlideStudio({
                 </div>
 
                 <PhysLabStudio
-                  kind={resolveSlideAtlasKind(topicId, slide)}
+                  kind={resolveSlideAtlasKind(
+                    topicId,
+                    `${slide.slideTitle} ${slide.outlineLink} ${slide.keyFormulas.join(' ')}`,
+                  )}
                 />
               </section>
 
